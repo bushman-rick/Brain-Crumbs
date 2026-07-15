@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braincrumbs Navigator</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --ink: #20242e; --muted: #6b7280; --line: #e2e5ea;
+    --red: #b3261e; --red-bg: #fdecec;
+    --amber: #9a6200; --amber-bg: #fff3dd;
+    --yellow: #7a6a00; --yellow-bg: #fdf7d5;
+    --blue: #1758b8; --blue-bg: #e5f0fc;
+    --green: #2c7a39; --green-bg: #e7f4ea;
+    --grey: #6b7280; --grey-bg: #eef0f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 12px 16px 70px; }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: inherit; background: #fff;
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  textarea { width: 100%; min-height: 90px; resize: vertical; }
+  h1 { font-size: 17px; margin: 0; }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+  h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  .top { position: sticky; top: 0; z-index: 5; background: var(--card);
+         border-bottom: 1px solid var(--line); padding: 10px 16px;
+         display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .top .meta { color: var(--muted); font-size: 12px; }
+  .top .spacer { flex: 1; }
+  .todaychip { background: var(--amber-bg); color: var(--amber); border-radius: 4px;
+               padding: 1px 8px; font-size: 12px; font-weight: 600; }
+
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink);
+         border-radius: 7px; padding: 5px 12px; }
+  .btn:hover { border-color: #9bb2cc; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn-primary { background: var(--card); border-color: #b9d2f0; color: var(--blue); font-weight: 600; }
+  .btn-primary:hover { border-color: var(--blue); }
+  .btn-danger { background: var(--card); border-color: #f0c5c2; color: var(--red); font-weight: 600; }
+  .btn-danger:hover { border-color: var(--red); }
+  .btn-lens { border-radius: 0; border-right-width: 0; }
+  .btn-lens:first-child { border-radius: 7px 0 0 7px; }
+  .btn-lens:last-child { border-radius: 0 7px 7px 0; border-right-width: 1px; }
+  .btn-lens.active { background: var(--blue-bg); color: var(--blue); font-weight: 600; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+  .filter { flex: 1; min-width: 200px; }
+
+  .banner { border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+  .banner-error { background: var(--red-bg); border: 1px solid var(--red); }
+  .banner-warn { background: var(--amber-bg); border: 1px solid var(--amber); }
+  .banner-ok { background: var(--green-bg); border: 1px solid var(--green); }
+  .banner pre { overflow-x: auto; background: #fff; border: 1px solid var(--line);
+                border-radius: 6px; padding: 8px; font-size: 12px; user-select: all; }
+  .banner .bt { float: right; margin-left: 8px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 12px; cursor: pointer; }
+  .card:hover { border-color: #9bb2cc; }
+  .card .name { font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .card .counts { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .unknown-vocab { border-style: dashed !important; color: var(--muted); }
+  .vocab-note { font-size: 11px; color: var(--muted); font-style: italic; }
+  .card.manage { border-style: dashed; color: var(--muted); }
+
+  .vrow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+          padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .vrow:last-child { border-bottom: none; }
+  .vrow .vname { font-weight: 600; min-width: 180px; overflow-wrap: anywhere; }
+  .vrow.archived .vname, .vrow.archived .vcount { color: var(--muted); }
+  .vrow .vcount { color: var(--muted); font-size: 12px; min-width: 52px; }
+  .vrow .vdesc { flex: 1; min-width: 220px; }
+  .vrow .varch { color: var(--muted); font-size: 12px; white-space: nowrap; user-select: none; }
+
+  .listwrap { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+              margin-bottom: 16px; overflow: hidden; }
+  .sechead { padding: 7px 12px; font-size: 12px; font-weight: 700; text-transform: uppercase;
+             letter-spacing: .05em; border-bottom: 1px solid var(--line); }
+  .sechead.doing   { background: var(--blue-bg);  color: var(--blue); }
+  .sechead.ready   { background: var(--green-bg); color: var(--green); }
+  .sechead.waiting { background: var(--grey-bg);  color: var(--grey); }
+  .sechead.done    { background: var(--grey-bg);  color: var(--grey); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
+         padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #f2f6fa; }
+  .row .grip { color: var(--muted); cursor: grab; letter-spacing: -3px; user-select: none; }
+  .row.drop-above { box-shadow: inset 0 3px 0 0 var(--blue); }
+  .row.drop-below { box-shadow: inset 0 -3px 0 0 var(--blue); }
+  .row .title { font-weight: 600; overflow-wrap: anywhere; }
+  .row .tid { color: var(--muted); font-size: 12px; }
+  .row.done { opacity: .55; }
+  .row.done .title { text-decoration: line-through; }
+
+  .pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.doing   { background: var(--blue-bg);  color: var(--blue); }
+  .pill.ready   { background: var(--green-bg); color: var(--green); }
+  .pill.waiting { background: var(--grey-bg);  color: var(--grey); }
+  .pill.done    { background: var(--grey-bg);  color: var(--grey); text-decoration: line-through; }
+  .pill.toggle { border: 1px solid transparent; cursor: pointer; }
+  .pill.toggle:hover { border-color: currentColor; }
+
+  .chip { border-radius: 4px; padding: 1px 8px; font-size: 12px; border: 1px solid transparent; white-space: nowrap; }
+  .chip.missed, .chip.overdue { background: var(--red-bg); color: var(--red); font-weight: 600; }
+  .chip.due-today { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+  .chip.approaching { background: var(--yellow-bg); color: var(--yellow); font-weight: 600; }
+  .chip.date { border-color: var(--line); color: var(--muted); }
+  .chip.tag { border-color: var(--line); color: var(--grey); background: var(--grey-bg); }
+  .chip.tag.unknown-vocab { background: transparent; }
+  .chip.tag.needs { background: transparent; color: var(--grey); font-style: italic; }
+  .chip.urg { border-color: var(--line); color: var(--muted); }
+  .chip.urg.needs { font-style: italic; }
+  /* rank telltales: the number stays hidden, the urgency chip carries the state */
+  .chip.urg.ranked { border-width: 2px; border-color: #aeb7c4; padding: 0 7px; } /* same box as 1px+padding */
+  .chip.urg.needs-rank { box-shadow: 0 0 0 2px var(--amber-bg), 0 0 0 3px var(--amber); }
+  .chip.urg.outranked { box-shadow: 0 0 0 2px var(--red-bg), 0 0 0 3px var(--red); }
+  .chip.link { cursor: pointer; }
+  .chip.link:hover { border-color: #9bb2cc; }
+  .chip.recur { border-color: var(--line); color: var(--muted); cursor: pointer; user-select: none; }
+  .chip.recur:hover { border-color: #9bb2cc; }
+
+  .badge { font-size: 11px; color: var(--muted); border: 1px dashed var(--muted);
+           border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+
+  .ctxbar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 12px; }
+  .ctx { border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+         padding: 2px 10px; font-size: 12px; }
+  .ctx:hover { border-color: #9bb2cc; }
+  .ctx.on { background: var(--green-bg); color: var(--green); border-color: #bfe0c6; font-weight: 600; }
+  .ctx.off { color: var(--muted); }
+  /* urgency toggles: same bar, same mechanics — but boxed like the row urgency
+     chips and blue when on, so they never read as context tags */
+  .ctx.urg { border-radius: 4px; }
+  .ctx.urg.on { background: var(--blue-bg); color: var(--blue); border-color: #b9d2f0; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+           padding: 14px; margin: 12px 0; }
+  .panel .fieldrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .panel label { min-width: 110px; color: var(--muted); font-size: 12px; }
+  .kv { color: var(--muted); font-size: 12px; }
+  .kv td { padding: 2px 14px 2px 0; }
+
+  .trig { display: flex; gap: 8px; align-items: baseline; padding: 7px 0;
+          border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
+  .trig:last-child { border-bottom: none; }
+  .mark { font-weight: 700; width: 16px; text-align: center; }
+  .mark.tick { color: var(--green); }
+  .mark.cross { color: var(--red); }
+  .mark.dot { color: var(--muted); }
+  .reason { color: var(--muted); font-size: 12px; width: 100%; padding-left: 24px; }
+  .muted { color: var(--muted); }
+
+  .detailtitle { font-size: 19px; font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
+  .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .picker { border: 1px solid var(--line); border-radius: 6px; max-width: 460px; }
+  .picker button { display: block; width: 100%; text-align: left; background: #fff;
+                   border: none; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  .picker button:hover { background: var(--blue-bg); }
+  .footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center;
+            font-size: 11px; color: var(--muted); background: var(--card);
+            border-top: 1px solid var(--line); padding: 3px; }
+  .errorpage { text-align: center; padding: 60px 20px; }
+  .errorpage .big { font-size: 18px; font-weight: 700; color: var(--red); margin-bottom: 10px; }
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+<div id="app"></div>
+<div class="footer">&#8592;/&#8594; prev/next &#183; Esc back &#183; / filter &#183; drag rows to set priority rank</div>
+<script src="./transport.js"></script>
+<script>
+"use strict";
+
+// ==== BEGIN MODEL ====
+// Pure view-model logic: no DOM, no fetch, no localStorage. Extracted and
+// unit-tested by navigator/test_model.js — keep it that way.
+
+var APPROACHING_DAYS = 4; // navigator-spec.md section 3.2: due date within 4 days => approaching
+
+var ENGINE_OWNED = ["id", "minted_id", "created_timestamp", "completed_timestamp", "last_touch_timestamp"];
+
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+function deepCopy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+
+function parseTs(s) {
+  if (typeof s !== "string") return null;
+  var t = Date.parse(s);
+  return isNaN(t) ? null : t;
+}
+
+function ymdToMs(s) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  var p = s.split("-");
+  var ms = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  return isNaN(ms) ? null : ms;
+}
+
+function daysBetween(fromYmd, toYmd) {
+  return Math.round((ymdToMs(toYmd) - ymdToMs(fromYmd)) / 86400000);
+}
+
+// Seasonal tags start life switched on/off from the calendar — southern-
+// hemisphere seasons (personal app, Victoria AU). After the first manual
+// toggle the stored set wins; until then the default tracks the date.
+var SEASON_TAGS = ["@summer", "@autumn", "@winter", "@spring"];
+function seasonTagFor(todayStr) {
+  var mo = +todayStr.slice(5, 7); // Dec-Feb summer, Mar-May autumn, Jun-Aug winter, Sep-Nov spring
+  return (mo === 12 || mo <= 2) ? "@summer" : mo <= 5 ? "@autumn" : mo <= 8 ? "@winter" : "@spring";
+}
+
+// today = device-local date; ?today=YYYY-MM-DD forces it (acceptance checks only).
+function todayYmd(search) {
+  var m = /[?&]today=(\d{4}-\d{2}-\d{2})(?:&|$)/.exec(search || "");
+  if (m && ymdToMs(m[1]) !== null) return m[1];
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+// ISO-8601, millisecond precision, local UTC offset (spec section 5).
+function isoNowMs(d) {
+  d = d || new Date();
+  var off = -d.getTimezoneOffset();
+  var sign = off >= 0 ? "+" : "-";
+  var a = Math.abs(off);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+    "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()) +
+    "." + String(d.getMilliseconds() + 1000).slice(1) +
+    sign + pad2(Math.floor(a / 60)) + ":" + pad2(a % 60);
+}
+
+// Working state = snapshot (+) pending rows folded in timestamp order, exactly
+// as the engine would apply them (engine.py insert_task / apply_non_create).
+function foldPending(snapshot, pendingRows) {
+  var byId = {};
+  var order = [];
+  var warnings = [];
+  var snapTasks = (snapshot && Array.isArray(snapshot.tasks)) ? snapshot.tasks : [];
+  snapTasks.forEach(function (t) {
+    if (t && typeof t === "object" && typeof t.id === "string" && !byId[t.id]) {
+      byId[t.id] = deepCopy(t);
+      order.push(t.id);
+    }
+  });
+
+  var keyed = pendingRows.map(function (row, i) {
+    var ts = row && typeof row === "object" ? parseTs(row.timestamp) : null;
+    if (ts === null) warnings.push("pending row " + (i + 1) + " has an unparseable timestamp — the next reconcile will abort until it is repaired");
+    return { row: row, i: i, ts: ts === null ? Infinity : ts };
+  });
+  keyed.sort(function (a, b) { return a.ts - b.ts || a.i - b.i; }); // stable: file order breaks ties
+
+  var pendingSeq = 0;
+  keyed.forEach(function (k) {
+    var row = k.row;
+    if (!row || typeof row !== "object") return;
+    var op = row.op;
+    var ts = row.timestamp;
+    if (op === "create") {
+      var f = (row.fields && typeof row.fields === "object") ? row.fields : null;
+      if (!f) return;
+      pendingSeq += 1;
+      var id = "PENDING-" + pendingSeq;
+      var t = { id: id, title: "", bucket: "", status_override: null, trigger_context: [],
+                felt_urgency: null, priority_rank: null, notes: "", captured_timestamp: null };
+      Object.keys(f).forEach(function (key) {
+        if (ENGINE_OWNED.indexOf(key) === -1) t[key] = deepCopy(f[key]);
+      });
+      t.created_timestamp = ts;
+      t.completed_timestamp = null;
+      t.last_touch_timestamp = ts;
+      t._pending = true;
+      byId[id] = t;
+      order.push(id);
+      return;
+    }
+    var task = byId[row.task_id];
+    if (!task) return; // engine: warn + archive-not-apply; overlay just skips
+    if (op === "update") {
+      var set = row.set;
+      if (!set || typeof set !== "object") return;
+      if ("status_override" in set &&
+          set.status_override !== null && set.status_override !== "doing" && set.status_override !== "done") return;
+      var wasDone = task.status_override === "done";
+      Object.keys(set).forEach(function (key) {
+        if (ENGINE_OWNED.indexOf(key) === -1) task[key] = deepCopy(set[key]);
+      });
+      if ("status_override" in set) {
+        if (set.status_override === "done") {
+          if (!wasDone) task.completed_timestamp = ts;
+        } else {
+          task.completed_timestamp = null;
+        }
+      }
+      task.last_touch_timestamp = ts;
+    } else if (op === "complete") {
+      task.status_override = "done";
+      task.completed_timestamp = ts;
+      task.last_touch_timestamp = ts;
+    } else if (op === "delete") {
+      delete byId[row.task_id];
+      order.splice(order.indexOf(row.task_id), 1);
+    }
+  });
+  return { byId: byId, order: order, pendingCount: pendingRows.length, warnings: warnings };
+}
+
+// Dependency satisfaction is a plain lookup of the target's status_override —
+// no recursion (spec section 3.3). Absent target => satisfied (unverifiable).
+// offTags: tag values switched off in the context bar — a tag gates only while
+// its context is off ("I'm not there right now"); with no set given, tags
+// never gate (the stored data alone can't say what's active).
+function gateSatisfied(entry, byId, todayStr, offTags) {
+  if (!entry || typeof entry !== "object") return true;
+  if (entry.type === "tag") {
+    return !(offTags && typeof entry.value === "string" && offTags[entry.value]);
+  }
+  if (entry.type === "due_date" && entry.mode === "on") {
+    var ms = ymdToMs(entry.value);
+    if (ms === null) return true; // invalid date: badge, but never hide the task
+    return ymdToMs(todayStr) >= ms;
+  }
+  if (entry.type === "dependency") {
+    var target = byId[entry.task_id];
+    if (!target) return true;
+    var required = entry.required_status;
+    if (required !== "doing" && required !== "done") required = "done"; // dirty data => done
+    var override = target.status_override;
+    if (override !== "doing" && override !== "done") return false; // computed statuses top out at ready
+    return required === "doing" ? true : override === "done";
+  }
+  return true; // unknown entry types never gate
+}
+
+// offUrg works exactly like offTags but keys felt_urgency values: an urgency
+// switched off in the context bar demotes its tasks to waiting at view time.
+// Tasks with no (or dirty) urgency are never in the set, so they never gate.
+function statusOf(task, byId, todayStr, offTags, offUrg) {
+  var o = task.status_override;
+  if (o === "doing" || o === "done") return o;
+  var entries = Array.isArray(task.trigger_context) ? task.trigger_context : [];
+  for (var i = 0; i < entries.length; i++) {
+    if (!gateSatisfied(entries[i], byId, todayStr, offTags)) return "waiting";
+  }
+  if (offUrg && typeof task.felt_urgency === "string" && offUrg[task.felt_urgency]) return "waiting";
+  return "ready";
+}
+
+// Cycles cannot hang evaluation (it never recurses); this separate lint pass
+// finds every task sitting on a dependency cycle so it can carry *circular*.
+function findCycleIds(byId) {
+  var edges = {};
+  Object.keys(byId).forEach(function (id) {
+    var out = [];
+    var list = byId[id].trigger_context;
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      if (e && e.type === "dependency" && typeof e.task_id === "string" && byId[e.task_id]) out.push(e.task_id);
+    });
+    edges[id] = out;
+  });
+  var onCycle = {};
+  Object.keys(edges).forEach(function (start) {
+    var seen = {};
+    var stack = edges[start].slice();
+    while (stack.length) {
+      var n = stack.pop();
+      if (n === start) { onCycle[start] = true; break; }
+      if (seen[n]) continue;
+      seen[n] = true;
+      var out = edges[n] || [];
+      for (var i = 0; i < out.length; i++) stack.push(out[i]);
+    }
+  });
+  return onCycle;
+}
+
+function plural(n, unit) { return n + " " + unit + (n === 1 ? "" : "s"); }
+
+function evalTask(task, world, todayStr) {
+  var status = world.status[task.id];
+  var notDone = status !== "done";
+  var badges = {};
+  var chips = [];
+  var entries = [];
+  var tags = [];
+  var nearestDue = null;
+
+  if (task._pending) badges["pending — reconcile to edit"] = true;
+  if (world.cycles[task.id]) badges["circular"] = true;
+
+  var o = task.status_override;
+  if (!(o === null || o === undefined || o === "doing" || o === "done")) badges["invalid field"] = true;
+
+  var rank = task.priority_rank;
+  var rankValid = rank === null || rank === undefined ||
+    (typeof rank === "number" && isFinite(rank) && Math.floor(rank) === rank);
+  if (!rankValid) badges["invalid field"] = true;
+
+  var urg = task.felt_urgency;
+  var urgRank = urg === "high" ? 0 : urg === "med" ? 1 : urg === "low" ? 2 : 3;
+  if (urgRank === 3 && urg !== null && urg !== undefined) badges["invalid field"] = true;
+
+  var rawList = task.trigger_context;
+  if (rawList !== undefined && rawList !== null && !Array.isArray(rawList)) badges["invalid field"] = true;
+
+  (Array.isArray(rawList) ? rawList : []).forEach(function (entry) {
+    if (!entry || typeof entry !== "object") {
+      badges["invalid field"] = true;
+      entries.push({ kind: "unknown", raw: entry, gating: false, satisfied: true, muted: true,
+                     label: "unrecognised entry", reason: "not an object — ignored, never gates" });
+      return;
+    }
+    if (entry.type === "tag") {
+      var value = typeof entry.value === "string" ? entry.value : "";
+      tags.push(value);
+      var off = !!world.off[value];
+      entries.push({ kind: "tag", raw: entry, gating: off, satisfied: !off, tag: value,
+                     label: value,
+                     reason: off ? value + " is off in the context bar — the task waits until you switch it on"
+                                 : "tag — opportunistic; only gates while switched off in the context bar" });
+      return;
+    }
+    if (entry.type === "due_date") {
+      var mode = entry.mode;
+      var v = entry.value;
+      if ((mode !== "on" && mode !== "by") || ymdToMs(v) === null) {
+        badges["invalid field"] = true;
+        entries.push({ kind: "due", raw: entry, gating: false, satisfied: true, muted: true,
+                       label: "due_" + String(mode) + " " + String(v),
+                       reason: "invalid due_date entry — treated as non-gating" });
+        return;
+      }
+      if (nearestDue === null || v < nearestDue) nearestDue = v;
+      var days = daysBetween(todayStr, v);
+      if (mode === "on") {
+        var satisfied = days <= 0;
+        var reason = days > 0 ? "due_on " + v + " — " + plural(days, "day") + " away"
+          : days === 0 ? "due_on " + v + " — today"
+          : "due_on " + v + " — " + plural(-days, "day") + " ago" + (notDone ? " (missed)" : "");
+        entries.push({ kind: "due", raw: entry, gating: true, satisfied: satisfied,
+                       label: "due on " + v, reason: reason });
+        if (notDone) {
+          if (days < 0) chips.push({ sev: 0, kind: "missed", label: "due on " + v + " · missed" });
+          else if (days === 0) chips.push({ sev: 1, kind: "due-today", label: "due on " + v + " · today" });
+          else if (days <= APPROACHING_DAYS) chips.push({ sev: 2, kind: "approaching", label: "due on " + v + " · approaching" });
+          else chips.push({ sev: 3, kind: "date", label: "due on " + v });
+        }
+      } else {
+        var reasonBy = days > 0 ? "due_by " + v + " — " + plural(days, "day") + " away (never gates)"
+          : days === 0 ? "due_by " + v + " — today (never gates)"
+          : "due_by " + v + " — " + plural(-days, "day") + " overdue (never gates)";
+        entries.push({ kind: "due", raw: entry, gating: false, satisfied: true,
+                       label: "due by " + v, reason: reasonBy });
+        if (notDone) {
+          if (days < 0) chips.push({ sev: 0, kind: "overdue", label: "due by " + v + " · overdue" });
+          else if (days === 0) chips.push({ sev: 1, kind: "due-today", label: "due by " + v + " · today" });
+          else if (days <= APPROACHING_DAYS) chips.push({ sev: 2, kind: "approaching", label: "due by " + v + " · approaching" });
+          else chips.push({ sev: 3, kind: "date", label: "due by " + v });
+        }
+      }
+      return;
+    }
+    if (entry.type === "dependency") {
+      var tid = typeof entry.task_id === "string" ? entry.task_id : String(entry.task_id);
+      var required = entry.required_status;
+      var reqInvalid = required !== "doing" && required !== "done";
+      if (reqInvalid) badges["invalid field"] = true;
+      var reqEff = reqInvalid ? "done" : required;
+      var target = world.byId[tid];
+      var depReason;
+      if (!target) {
+        badges["unverifiable dep"] = true;
+        depReason = tid + " is not in the working state (done & archived, or deleted) — not blocking (can't verify)";
+      } else {
+        depReason = tid + " is " + world.status[tid] + "; " +
+          (reqEff === "doing" ? "unblocks once it starts" : "unblocks when it is done") +
+          (reqInvalid ? " (unrecognised required_status " + JSON.stringify(required) + " — treated as done)" : "");
+      }
+      entries.push({ kind: "dep", raw: entry, gating: true,
+                     satisfied: gateSatisfied(entry, world.byId, todayStr, world.off),
+                     dep: target ? tid : null,
+                     label: "blocked by " + tid + (reqEff === "doing" ? " (only needs starting)" : ""),
+                     reason: depReason });
+      return;
+    }
+    entries.push({ kind: "unknown", raw: entry, gating: false, satisfied: true, muted: true,
+                   label: "entry type " + JSON.stringify(entry.type),
+                   reason: "unrecognised entry type — ignored, never gates" });
+  });
+
+  // Not a stored trigger entry: the urgency gate only surfaces here while it's
+  // actually holding the task down, so the "why is this waiting" panel never lies.
+  if (typeof urg === "string" && world.urgOff[urg]) {
+    entries.push({ kind: "urgency", raw: null, gating: true, satisfied: false,
+                   label: "urgency " + urg,
+                   reason: urg + " urgency is off in the context bar — the task waits until you switch it on" });
+  }
+
+  return {
+    status: status,
+    badges: Object.keys(badges),
+    chips: chips,
+    entries: entries,
+    tags: tags,
+    nearestDue: nearestDue,
+    rank: (rankValid && typeof rank === "number") ? rank : null,
+    urgRank: urgRank,
+    rankMark: null, // filled by markRankSignals: "needs_rank" | "outranked" | null
+    lastTouch: parseTs(task.last_touch_timestamp) || 0
+  };
+}
+
+// Rank telltales on the urgency chip (§4.2). Over the OPEN tasks (done ones
+// neither carry nor cause a mark):
+//   needs_rank — high urgency but no rank yet;
+//   outranked  — ranked below a strictly less urgent ranked task (e.g. a med
+//                sits at rank 1 above a high at rank 2 — the high is marked).
+// Unknown/invalid urgency can't contradict anything, so it never makes a task
+// "less urgent" for this check, and equal ranks (hand-edit dirt) don't count
+// as above each other.
+function markRankSignals(world) {
+  var rankedOpen = [];
+  world.order.forEach(function (id) {
+    if (world.status[id] === "done") return;
+    var ev = world.evals[id];
+    if (ev.rank === null) {
+      if (ev.urgRank === 0) ev.rankMark = "needs_rank";
+    } else {
+      rankedOpen.push(id);
+    }
+  });
+  rankedOpen.sort(function (a, b) { return world.evals[a].rank - world.evals[b].rank; });
+  var worstAbove = -1; // highest urgRank (least urgent) among strictly better ranks
+  var i = 0;
+  while (i < rankedOpen.length) {
+    var j = i;
+    while (j < rankedOpen.length &&
+           world.evals[rankedOpen[j]].rank === world.evals[rankedOpen[i]].rank) j++;
+    for (var k = i; k < j; k++) {
+      if (worstAbove > world.evals[rankedOpen[k]].urgRank) {
+        world.evals[rankedOpen[k]].rankMark = "outranked";
+      }
+    }
+    for (k = i; k < j; k++) {
+      var u = world.evals[rankedOpen[k]].urgRank;
+      if (u < 3 && u > worstAbove) worstAbove = u;
+    }
+    i = j;
+  }
+}
+
+function buildWorld(data, todayStr, offTags, offUrg) {
+  var folded = foldPending(data.snapshot, Array.isArray(data.pending) ? data.pending : []);
+  var world = {
+    byId: folded.byId, order: folded.order, pendingCount: folded.pendingCount,
+    warnings: folded.warnings, cycles: findCycleIds(folded.byId),
+    status: {}, evals: {}, blocks: {}, openCount: 0, today: todayStr,
+    off: offTags || {}, urgOff: offUrg || {}
+  };
+  world.order.forEach(function (id) {
+    world.status[id] = statusOf(world.byId[id], world.byId, todayStr, world.off, world.urgOff);
+    if (world.status[id] !== "done") world.openCount += 1;
+  });
+  world.order.forEach(function (id) {
+    world.evals[id] = evalTask(world.byId[id], world, todayStr);
+    var list = world.byId[id].trigger_context;
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      if (e && e.type === "dependency" && typeof e.task_id === "string" && world.byId[e.task_id]) {
+        if (!world.blocks[e.task_id]) world.blocks[e.task_id] = [];
+        if (world.blocks[e.task_id].indexOf(id) === -1) world.blocks[e.task_id].push(id);
+      }
+    });
+  });
+  markRankSignals(world);
+  return world;
+}
+
+// Within a section: priority_rank ascending nulls-last -> nearest due date
+// (dateless last) -> urgency -> last_touch_timestamp descending (spec 4.2).
+function compareIds(world) {
+  return function (a, b) {
+    var ea = world.evals[a], eb = world.evals[b];
+    var ra = ea.rank === null ? Infinity : ea.rank;
+    var rb = eb.rank === null ? Infinity : eb.rank;
+    if (ra !== rb) return ra - rb;
+    var da = ea.nearestDue === null ? "9999-99-99" : ea.nearestDue;
+    var db = eb.nearestDue === null ? "9999-99-99" : eb.nearestDue;
+    if (da !== db) return da < db ? -1 : 1;
+    if (ea.urgRank !== eb.urgRank) return ea.urgRank - eb.urgRank;
+    if (ea.lastTouch !== eb.lastTouch) return eb.lastTouch - ea.lastTouch;
+    return a < b ? -1 : a > b ? 1 : 0;
+  };
+}
+
+var SECTION_ORDER = ["doing", "ready", "waiting", "done"];
+
+function sectionsOf(world, ids) {
+  var out = { doing: [], ready: [], waiting: [], done: [] };
+  ids.forEach(function (id) { out[world.status[id]].push(id); });
+  var cmp = compareIds(world);
+  SECTION_ORDER.forEach(function (s) { out[s].sort(cmp); });
+  return out;
+}
+
+function flattenSections(sections) {
+  var out = [];
+  SECTION_ORDER.forEach(function (s) { out = out.concat(sections[s]); });
+  return out;
+}
+
+// Drag-to-rank: dropping a row re-slots it by rewriting priority_rank, the
+// first sort key (§4.2). Returns { sets: [{ task_id, priority_rank }] } — the
+// fewest updates that make the dropped order the sorted order — or { error }
+// when sticking would need a write to a pending task (no real id yet).
+//   - the moved task slots between its visible ranked neighbours;
+//   - unranked rows above the drop point get ranks too (nulls sort last, so
+//     the order cannot stick otherwise);
+//   - ranked rows below keep their rank unless it is in the way, in which
+//     case they shift up (this also heals duplicate ranks from hand edits);
+//   - a drop at the very bottom of the section clears the moved task's rank —
+//     it rejoins the unranked pool and sorts by date/urgency again.
+// The rank is whole-board (schema.md §2), so free integers are chosen against
+// every open task, not just the listed ones; done tasks are leaving the board
+// and don't count.
+function planRankMove(world, sectionIds, movedId, insertIndex) {
+  var cur = sectionIds.indexOf(movedId);
+  if (cur === -1) return { sets: [] };
+  var moved = world.byId[movedId];
+  if (!moved || moved._pending) {
+    return { error: (moved && moved.title ? moved.title : movedId) +
+      " is pending — reconcile to give it a real id, then rank it." };
+  }
+  var rest = sectionIds.slice();
+  rest.splice(cur, 1);
+  var pos = insertIndex > cur ? insertIndex - 1 : insertIndex;
+  if (pos < 0) pos = 0;
+  if (pos > rest.length) pos = rest.length;
+  if (pos === rest.length) { // very bottom: back to the unranked pool
+    if (moved.priority_rank === null || moved.priority_rank === undefined) return { sets: [] };
+    return { sets: [{ task_id: movedId, priority_rank: null }] };
+  }
+  if (pos === cur) return { sets: [] };
+
+  // tail = every row the drop constrains: unranked rows above the drop point
+  // (down from the nearest ranked row), the moved task, then the still-ranked
+  // rows below it. Unranked rows below stay null.
+  var chain = [];
+  var above = 0; // rank of the nearest ranked row above the chain (ranks start at 1)
+  for (var i = pos - 1; i >= 0; i--) {
+    var r = world.evals[rest[i]].rank;
+    if (r !== null) { above = r; break; }
+    chain.unshift(rest[i]);
+  }
+  var tail = chain.concat([movedId]);
+  for (var j = pos; j < rest.length; j++) {
+    if (world.evals[rest[j]].rank !== null) tail.push(rest[j]);
+  }
+
+  var inTail = {};
+  tail.forEach(function (id) { inTail[id] = true; });
+  var taken = {}; // ranks held outside the tail by tasks still on the board
+  world.order.forEach(function (id) {
+    if (inTail[id] || world.status[id] === "done") return;
+    var r = world.evals[id].rank;
+    if (r !== null) taken[r] = true;
+  });
+
+  var sets = [];
+  var prev = above;
+  for (var k = 0; k < tail.length; k++) {
+    var id = tail[k];
+    var have = world.evals[id].rank;
+    if (have !== null && have > prev && !taken[have]) { prev = have; continue; } // already in order
+    var next = prev + 1;
+    while (taken[next]) next++;
+    if (world.byId[id]._pending) {
+      return { error: (world.byId[id].title || id) +
+        " is pending — reconcile to give it a real id, then rank around it." };
+    }
+    sets.push({ task_id: id, priority_rank: next });
+    prev = next;
+  }
+  return { sets: sets };
+}
+
+// Live case-insensitive substring over title, notes, bucket, tag values, id.
+function matchesFilter(task, tags, keyword) {
+  if (!keyword) return true;
+  var kw = keyword.toLowerCase();
+  var hay = [task.title, task.notes, task.bucket, task.id].concat(tags);
+  for (var i = 0; i < hay.length; i++) {
+    if (typeof hay[i] === "string" && hay[i].toLowerCase().indexOf(kw) !== -1) return true;
+  }
+  return false;
+}
+
+function filteredIds(world, keyword) {
+  return world.order.filter(function (id) {
+    return matchesFilter(world.byId[id], world.evals[id].tags, keyword);
+  });
+}
+
+// Worst-state chip for a card: overdue/missed > due-today > approaching > none,
+// over the card's open (not-done) members.
+function worstChip(world, ids) {
+  var best = null;
+  ids.forEach(function (id) {
+    if (world.status[id] === "done") return;
+    world.evals[id].chips.forEach(function (c) {
+      if (c.sev < 3 && (!best || c.sev < best.sev)) best = c;
+    });
+  });
+  return best;
+}
+
+function groupByBucket(world, ids) {
+  var groups = {};
+  ids.forEach(function (id) {
+    var b = world.byId[id].bucket;
+    var name = typeof b === "string" && b !== "" ? b : "(no bucket)";
+    if (!groups[name]) groups[name] = [];
+    groups[name].push(id);
+  });
+  return groups;
+}
+
+function groupByTag(world, ids) {
+  var groups = {};
+  var none = [];
+  ids.forEach(function (id) {
+    var tags = world.evals[id].tags.filter(function (t) { return t !== ""; });
+    if (!tags.length) { none.push(id); return; }
+    tags.forEach(function (t) {
+      if (!groups[t]) groups[t] = [];
+      if (groups[t].indexOf(id) === -1) groups[t].push(id);
+    });
+  });
+  return { groups: groups, none: none };
+}
+
+// Order card names: vocabulary order first, then unknowns alphabetically.
+function orderNames(present, vocab) {
+  var known = vocab.filter(function (v) { return present.indexOf(v) !== -1; });
+  var unknown = present.filter(function (p) { return vocab.indexOf(p) === -1; }).sort();
+  return known.concat(unknown);
+}
+
+// Vocabulary entries are {name, description, archived} objects (buckets.json /
+// context-tags.json via /api/state). Bare strings — the original file shape —
+// still normalise; anything else drops out.
+function vocabList(raw) {
+  var out = [];
+  (Array.isArray(raw) ? raw : []).forEach(function (v) {
+    if (typeof v === "string" && v) {
+      out.push({ name: v, description: "", archived: false });
+    } else if (v && typeof v === "object" && typeof v.name === "string" && v.name) {
+      out.push({ name: v.name,
+                 description: typeof v.description === "string" ? v.description : "",
+                 archived: v.archived === true });
+    }
+  });
+  return out;
+}
+
+function vocabNames(list) {
+  return list.map(function (e) { return e.name; });
+}
+
+function vocabGet(list, name) {
+  for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+  return null;
+}
+
+// Hover text for a bucket/tag chip: the description if there is one, plus the
+// archived state. null when there is nothing worth saying.
+function vocabTip(entry, fileName) {
+  if (!entry) return "not in " + fileName;
+  var bits = [];
+  if (entry.description) bits.push(entry.description);
+  if (entry.archived) bits.push("archived — kept for history, hidden from pickers");
+  return bits.length ? bits.join(" — ") : null;
+}
+
+// Would `trig` (a candidate trigger_context for taskId) put taskId on a cycle?
+function wouldCycle(world, taskId, trig) {
+  var byId = {};
+  Object.keys(world.byId).forEach(function (id) { byId[id] = world.byId[id]; });
+  var copy = deepCopy(world.byId[taskId]) || { id: taskId };
+  copy.trigger_context = trig;
+  byId[taskId] = copy;
+  return !!findCycleIds(byId)[taskId];
+}
+
+// The review walk steps through the ids the last reconcile minted; a task can
+// be deleted (or done-swept) between minting and the click, so keep only ids
+// still in the working state.
+function reviewableIds(ids, byId) {
+  return (ids || []).filter(function (id) { return !!byId[id]; });
+}
+
+// Create-form prefill for the next occurrence of a recurring task: everything
+// the form shows except priority_rank — rank is comparative and belongs to the
+// moment; copying it would double-book the slot. Trigger contexts come across
+// verbatim (due dates included) precisely so they get reviewed before saving.
+function draftFromTask(task) {
+  return {
+    taskId: null,
+    fields: {
+      title: typeof task.title === "string" ? task.title : "",
+      bucket: typeof task.bucket === "string" ? task.bucket : "",
+      felt_urgency: task.felt_urgency === "low" || task.felt_urgency === "high" ? task.felt_urgency : "med",
+      notes: typeof task.notes === "string" ? task.notes : "",
+      priority_rank: "",
+      recurring: task.recurring === true
+    },
+    trig: deepCopy(Array.isArray(task.trigger_context) ? task.trigger_context : []),
+    blocksAdd: [],
+    ui: { depQuery: "", depDir: "by", dueMode: "by", dueDate: "", newTag: "" }
+  };
+}
+// ==== END MODEL ====
+
+// --------------------------------------------------------------------------
+// UI
+
+var App = {
+  raw: null,          // /api/state payload
+  world: null,
+  today: todayYmd(window.location.search),
+  todayForced: /[?&]today=/.test(window.location.search),
+  view: { name: "home", lens: "bucket", filter: "", sel: null, detailId: null, listIds: [], manageKind: "bucket" },
+  draft: null,        // detail edit draft
+  createDraft: null,
+  manageNew: "",      // the manage screen's new-entry input
+  manageRename: null, // tag name whose manage row is in rename mode
+  manageRenameTo: "", // the rename input's current value
+  showEval: false,    // trigger-context live evaluation, toggled by the status pill
+  showDates: false,   // captured/created/last-touch rows, toggled by double-clicking "completed date"
+  banner: null,       // {message, rowJson}
+  notice: null,       // {message, lines} — set by ⚙ reconciles; auto runs when the engine warned or minted tasks
+  reviewIds: [],      // ids minted by the last reconcile that created tasks — drives the notice's Review walk
+  reconciling: false,
+  reconcileQueued: false, // false | "auto" | "manual" — run once more after the in-flight reconcile
+  warnDismissed: false,
+  refocus: null,      // {id, pos}
+  loading: true,
+  loadError: null
+};
+
+try {
+  var savedLens = window.localStorage.getItem("braincrumbs.navigator.lens");
+  if (savedLens === "bucket" || savedLens === "context" || savedLens === "all") App.view.lens = savedLens;
+} catch (e) { /* localStorage unavailable — lens just won't persist */ }
+
+function saveLens(lens) {
+  App.view.lens = lens;
+  try { window.localStorage.setItem("braincrumbs.navigator.lens", lens); } catch (e) { /* ignore */ }
+}
+
+// Which contexts you're in right now. Stored as the list of tags switched OFF —
+// everything defaults to on, so until you touch the bar the app behaves as if
+// contexts didn't exist. Untouched, the seasonal defaults keep tracking the
+// calendar; the first manual toggle freezes the whole set into localStorage.
+function loadCtxOff() {
+  try {
+    var raw = window.localStorage.getItem("braincrumbs.navigator.contextsOff");
+    if (raw !== null) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        var map = {};
+        arr.forEach(function (t) { if (typeof t === "string" && t) map[t] = true; });
+        return map;
+      }
+    }
+  } catch (e) { /* localStorage unavailable or corrupt — fall through to defaults */ }
+  var off = {};
+  SEASON_TAGS.forEach(function (s) { if (s !== seasonTagFor(App.today)) off[s] = true; });
+  return off;
+}
+
+function persistCtxOff() {
+  try {
+    window.localStorage.setItem("braincrumbs.navigator.contextsOff", JSON.stringify(Object.keys(App.ctxOff)));
+  } catch (e) { /* ignore */ }
+}
+
+function toggleContext(tag) {
+  if (App.ctxOff[tag]) delete App.ctxOff[tag];
+  else App.ctxOff[tag] = true;
+  persistCtxOff();
+  rebuild(); // statuses depend on the active set
+  render();
+}
+
+App.ctxOff = loadCtxOff();
+
+// Urgency toggles: felt urgency used as one more context ("I have the focus
+// for the urgent stuff right now"). Same story as tags — stored as the values
+// switched OFF, everything defaults to on, demotion is view-time only.
+var URGENCIES = ["high", "med", "low"];
+
+function loadUrgOff() {
+  try {
+    var raw = window.localStorage.getItem("braincrumbs.navigator.urgenciesOff");
+    if (raw !== null) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        var map = {};
+        arr.forEach(function (u) { if (URGENCIES.indexOf(u) !== -1) map[u] = true; });
+        return map;
+      }
+    }
+  } catch (e) { /* localStorage unavailable or corrupt — fall through to all-on */ }
+  return {};
+}
+
+function persistUrgOff() {
+  try {
+    window.localStorage.setItem("braincrumbs.navigator.urgenciesOff", JSON.stringify(Object.keys(App.urgOff)));
+  } catch (e) { /* ignore */ }
+}
+
+function toggleUrgency(u) {
+  if (App.urgOff[u]) delete App.urgOff[u];
+  else App.urgOff[u] = true;
+  persistUrgOff();
+  rebuild(); // statuses depend on the active set
+  render();
+}
+
+App.urgOff = loadUrgOff();
+
+// el(tag, attrs, ...children): children that are strings become TEXT NODES —
+// task-derived text never goes through innerHTML (spec section 2).
+function el(tag, attrs) {
+  var node = document.createElement(tag);
+  if (attrs) {
+    Object.keys(attrs).forEach(function (k) {
+      if (k === "class") node.className = attrs[k];
+      else if (k === "text") node.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") node.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== null && attrs[k] !== undefined) node.setAttribute(k, attrs[k]);
+    });
+  }
+  for (var i = 2; i < arguments.length; i++) appendChild(node, arguments[i]);
+  return node;
+}
+
+function appendChild(node, child) {
+  if (child === null || child === undefined || child === false) return;
+  if (Array.isArray(child)) { child.forEach(function (c) { appendChild(node, c); }); return; }
+  if (typeof child === "string" || typeof child === "number") {
+    node.appendChild(document.createTextNode(String(child)));
+    return;
+  }
+  node.appendChild(child);
+}
+
+function fetchState() {
+  App.loading = true;
+  App.loadError = null;
+  render();
+  return window.fetch("/api/state", { cache: "no-store" })
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(function (data) {
+      App.raw = data;
+      App.loading = false;
+      App.warnDismissed = false;
+      rebuild();
+      render();
+    })
+    .catch(function (err) {
+      App.loading = false;
+      App.loadError = "Could not reach the server: " + String(err && err.message ? err.message : err);
+      render();
+    });
+}
+
+function rebuild() {
+  App.world = App.raw && App.raw.snapshot ? buildWorld(App.raw, App.today, App.ctxOff, App.urgOff) : null;
+  if (App.world && App.view.detailId && !App.world.byId[App.view.detailId]) {
+    App.view.name = App.view.sel ? "list" : "home";
+    App.view.detailId = null;
+    App.draft = null;
+  }
+}
+
+// POST first; on 200 apply the same row to the in-memory state, re-render,
+// and reconcile immediately — every button write folds into the snapshot
+// without a manual ⚙ Reconcile click.
+// On failure: error banner containing the exact row JSON; do not apply
+// locally, do not reconcile.
+function emit(row, onOk) {
+  window.fetch("/api/event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(row)
+  }).then(function (r) {
+    if (r.ok) {
+      App.raw.pending.push(row);
+      rebuild();
+      if (onOk) onOk();
+      render();
+      reconcile(true);
+      return null;
+    }
+    return r.json().catch(function () { return {}; }).then(function (body) {
+      showBanner("Server rejected the event (" + r.status + "): " + String(body.error || "unknown error"), row);
+    });
+  }).catch(function (err) {
+    showBanner("Could not reach the server — the edit was NOT saved. Copy the row below to preserve it. (" +
+      String(err && err.message ? err.message : err) + ")", row);
+  });
+}
+
+function showBanner(message, row) {
+  App.banner = { message: message, rowJson: JSON.stringify(row) };
+  render();
+}
+
+// POST /api/reconcile runs the engine; the response carries the fresh state,
+// so apply it directly — no reload needed. Runs automatically after every
+// successful emit; the ⚙ button remains for rows written from outside the
+// navigator (the capture pipeline appending to tasks.log.jsonl).
+// An emit landing mid-reconcile queues exactly one follow-up run, so chained
+// writes (e.g. saveTriggers) coalesce instead of racing.
+// Auto runs (auto === true) are silent on routine success — the green summary
+// notice is for manual runs, engine warnings, and any run that minted new
+// tasks (minting must never be silent: the notice carries the Review walk
+// that keeps agent-created tasks from vanishing into the full list). Anything
+// else passed as auto (the ⚙ button's click event, no argument) means manual.
+// On failure nothing is lost: the engine aborts with the log untouched (or
+// left claimed for hand repair), and the error banner says why.
+function reconcile(auto) {
+  auto = auto === true;
+  if (App.reconciling) {
+    // manual wins: a queued ⚙ click still gets its summary notice
+    App.reconcileQueued = (!auto || App.reconcileQueued === "manual") ? "manual" : "auto";
+    return;
+  }
+  App.reconciling = true;
+  App.banner = null;
+  if (!auto) App.notice = null;
+  render();
+  window.fetch("/api/reconcile", { method: "POST" })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) {
+        App.reconciling = false;
+        if (!r.ok) {
+          App.reconcileQueued = false; // don't hammer a failing engine; the banner explains
+          showBanner("Reconcile failed (" + r.status + "): " + String(body.error || "unknown error"));
+          return;
+        }
+        var s = body.summary || {};
+        App.raw = body.state;
+        App.warnDismissed = false;
+        // The engine's `applied` counts every folded row — creates included —
+        // so the plain-English breakdown pulls the creates back out:
+        //   added   = created_ids (new tasks minted this cycle)
+        //   updated = applied − creates (edits, completes, deletes)
+        //   archived = swept (done tasks removed from the active list)
+        var created = s.created_ids || [];
+        var updated = (s.applied || 0) - created.length;
+        var archived = (s.swept || []).length;
+        var parts = [];
+        if (created.length) parts.push(created.length + " added (" + created.join(", ") + ")");
+        if (updated > 0) parts.push(updated + " updated");
+        if (archived) parts.push(archived + " archived");
+        if (created.length) App.reviewIds = created;
+        var warningLines = s.warnings || [];
+        if (!auto || warningLines.length || created.length) {
+          App.notice = {
+            message: parts.length ? "Tasks reconciled: " + parts.join(", ") : "Reconciled — already up to date",
+            lines: warningLines
+          };
+        }
+        rebuild();
+        render();
+        if (App.reconcileQueued) {
+          var queued = App.reconcileQueued;
+          App.reconcileQueued = false;
+          reconcile(queued === "auto");
+        }
+      });
+    })
+    .catch(function (err) {
+      App.reconciling = false;
+      App.reconcileQueued = false;
+      showBanner("Could not reach the server — reconcile did not run. (" +
+        String(err && err.message ? err.message : err) + ")");
+    });
+}
+
+// ---- navigation ----
+
+function goHome() {
+  App.view.name = "home";
+  App.view.sel = null;
+  App.view.detailId = null;
+  render();
+}
+
+function goList(sel) {
+  App.view.name = "list";
+  App.view.sel = sel;
+  App.view.detailId = null;
+  render();
+}
+
+function goDetail(id, listIds) {
+  App.view.name = "detail";
+  App.view.detailId = id;
+  if (listIds) App.view.listIds = listIds;
+  render();
+}
+
+function goManage(kind) {
+  App.view.name = "manage";
+  App.view.manageKind = kind;
+  App.view.detailId = null;
+  App.manageNew = "";
+  App.manageRename = null;
+  render();
+}
+
+function goBack() {
+  if (App.view.name === "detail") {
+    App.view.detailId = null;
+    App.view.name = App.view.sel ? "list" : "home";
+  } else if (App.view.name === "list" || App.view.name === "create" || App.view.name === "manage") {
+    App.view.name = "home";
+    App.view.sel = null;
+  }
+  render();
+}
+
+function detailStep(delta) {
+  var ids = App.view.listIds;
+  var i = ids.indexOf(App.view.detailId);
+  if (i === -1) return;
+  var j = i + delta;
+  if (j < 0 || j >= ids.length) return;
+  App.draft = null;
+  goDetail(ids[j]);
+}
+
+// ---- shared renderers ----
+
+function statusPill(status) { return el("span", { class: "pill " + status, text: status }); }
+
+function badgeEls(badges) {
+  return badges.map(function (b) { return el("span", { class: "badge", text: b }); });
+}
+
+function chipEls(chips) {
+  return chips.map(function (c) { return el("span", { class: "chip " + c.kind, text: c.label }); });
+}
+
+// The urgency chip doubles as the rank telltale (the rank number itself stays
+// hidden — hover for it): heavier border = ranked; amber halo = high urgency,
+// no rank yet; red halo = a less urgent task is ranked above this one.
+function urgencyChip(task, ev) {
+  var cls = "chip urg";
+  var tips = [];
+  if (ev.status === "waiting" && App.urgOff[task.felt_urgency]) {
+    cls += " needs";
+    tips.push(task.felt_urgency + " urgency is off in the context bar — switch it on when you have the focus for it");
+  }
+  if (ev.rank !== null) { cls += " ranked"; tips.push("priority rank " + ev.rank); }
+  if (ev.rankMark === "needs_rank") {
+    cls += " needs-rank";
+    tips.push("high urgency but no rank yet — drag the row to rank it");
+  } else if (ev.rankMark === "outranked") {
+    cls += " outranked";
+    tips.push("a less urgent task is ranked above this one");
+  }
+  return el("span", { class: cls, title: tips.length ? tips.join(" — ") : null,
+                      text: "urgency " + String(task.felt_urgency || "?") });
+}
+
+// The ↻ chip marks a recurring task. Double-click (same low-key affordance as
+// the "completed date" label) opens the create form prefilled from this task —
+// nothing is saved until Create task is hit.
+function recurChip(task) {
+  return el("span", {
+    class: "chip recur",
+    title: "recurring task — double-click to draft its next occurrence",
+    text: "↻",
+    ondblclick: function () {
+      App.createDraft = draftFromTask(task);
+      App.view.name = "create";
+      render();
+    }
+  });
+}
+
+// Parsed vocabularies straight from the state payload — tiny lists, parsed on
+// demand so every caller sees updates (mints, manage-screen edits) instantly.
+function bucketVocab() { return vocabList(App.raw ? App.raw.buckets : []); }
+function tagVocab() { return vocabList(App.raw ? App.raw.tags : []); }
+
+function tagChip(tag, needs) {
+  var entry = vocabGet(tagVocab(), tag);
+  return el("span", {
+    class: "chip tag" + (entry ? "" : " unknown-vocab") + (needs ? " needs" : ""),
+    title: needs ? tag + " is off in the context bar — switch it on when you're in that context"
+                 : vocabTip(entry, "context-tags.json"),
+    text: (needs ? "needs " : "") + (tag || "(empty tag)")
+  });
+}
+
+// The context bar: one toggle per tag carried by the listed tasks (open ones —
+// done tasks don't keep a context alive), then the three urgency toggles.
+// Switching either kind off sends its tasks to waiting; both sets are shared
+// by every list view.
+function contextBar(ids) {
+  var world = App.world;
+  var present = {};
+  ids.forEach(function (id) {
+    if (world.status[id] === "done") return;
+    world.evals[id].tags.forEach(function (t) { if (t) present[t] = true; });
+  });
+  var names = orderNames(Object.keys(present), vocabNames(tagVocab()));
+  // contexts you're in list first, switched-off ones after (vocab order within each)
+  names = names.filter(function (t) { return !App.ctxOff[t]; })
+    .concat(names.filter(function (t) { return App.ctxOff[t]; }));
+  return el("div", { class: "ctxbar" },
+    names.map(function (tag) {
+      var on = !App.ctxOff[tag];
+      return el("button", {
+        class: "ctx " + (on ? "on" : "off"),
+        title: on ? tag + " is on — click if you're not currently in this context"
+                  : tag + " is off — its tasks wait; click when you're in this context",
+        text: tag,
+        onclick: function () { toggleContext(tag); }
+      });
+    }),
+    // fixed high/med/low, never reordered — muscle memory beats on-first here
+    URGENCIES.map(function (u) {
+      var on = !App.urgOff[u];
+      return el("button", {
+        class: "ctx urg " + (on ? "on" : "off"),
+        title: on ? u + " urgency is on — click to set its tasks aside for now"
+                  : u + " urgency is off — its tasks wait; click when you have the focus for them",
+        text: u,
+        onclick: function () { toggleUrgency(u); }
+      });
+    }));
+}
+
+function filterBox() {
+  return el("input", {
+    class: "filter", id: "filterBox", type: "text",
+    placeholder: "filter — title, notes, bucket, tag, id",
+    value: App.view.filter,
+    oninput: function (e) {
+      App.view.filter = e.target.value;
+      App.refocus = { id: "filterBox", pos: e.target.selectionStart };
+      render();
+    }
+  });
+}
+
+// ---- drag-to-rank ----
+// HTML5 drag & drop within one section. Mouse-first; the detail editor's
+// priority-rank field stays the fallback for touch and keyboard.
+var dragging = null; // { id, sec } while a row is held
+
+function clearDropMarks() {
+  var marked = document.querySelectorAll(".drop-above, .drop-below");
+  for (var i = 0; i < marked.length; i++) {
+    marked[i].classList.remove("drop-above");
+    marked[i].classList.remove("drop-below");
+  }
+}
+
+// Emit the plan one row at a time (same pattern as saveTriggers: a rejection
+// banner then names the exact row refused). One timestamp for the whole
+// batch — file order breaks the tie in the fold, and no row depends on another.
+function applyRankPlan(plan) {
+  if (plan.error) { showBanner(plan.error); return; }
+  if (!plan.sets.length) return;
+  var ts = isoNowMs();
+  var i = 0;
+  (function next() {
+    if (i >= plan.sets.length) return;
+    var s = plan.sets[i++];
+    emit({ op: "update", task_id: s.task_id, timestamp: ts, source: "ui",
+           set: { priority_rank: s.priority_rank } }, next);
+  })();
+}
+
+function taskRow(id, listIds, dragCtx) {
+  var world = App.world;
+  var task = world.byId[id];
+  var ev = world.evals[id];
+  var canDrag = !!dragCtx && !task._pending;
+  var row = el("div", { class: "row" + (ev.status === "done" ? " done" : ""),
+                        draggable: canDrag ? "true" : null,
+                        onclick: function () { App.draft = null; goDetail(id, listIds); } },
+    canDrag ? el("span", { class: "grip", text: "⋮⋮",
+                           title: "drag to reorder — sets priority rank; drop at the very bottom to clear it",
+                           onclick: function (e) { e.stopPropagation(); } }) : null,
+    statusPill(ev.status),
+    el("span", { class: "title", text: task.title || "(untitled)" }),
+    el("span", { class: "tid", text: id }),
+    chipEls(ev.chips),
+    ev.tags.map(function (t) { return tagChip(t, ev.status === "waiting" && !!world.off[t]); }),
+    badgeEls(ev.badges),
+    urgencyChip(task, ev)
+  );
+  if (canDrag) {
+    row.addEventListener("dragstart", function (e) {
+      dragging = { id: id, sec: dragCtx.sec };
+      e.dataTransfer.setData("text/plain", id); // required for Firefox to start the drag
+      e.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragover", function (e) {
+      if (!dragging || dragging.sec !== dragCtx.sec || dragging.id === id) return;
+      e.preventDefault(); // allow the drop
+      e.dataTransfer.dropEffect = "move";
+      var rect = row.getBoundingClientRect();
+      var below = e.clientY > rect.top + rect.height / 2;
+      clearDropMarks();
+      row.classList.add(below ? "drop-below" : "drop-above");
+    });
+    row.addEventListener("dragleave", function () {
+      row.classList.remove("drop-above");
+      row.classList.remove("drop-below");
+    });
+    row.addEventListener("drop", function (e) {
+      e.preventDefault();
+      if (!dragging || dragging.sec !== dragCtx.sec || dragging.id === id) return;
+      var rect = row.getBoundingClientRect();
+      var below = e.clientY > rect.top + rect.height / 2;
+      var insertIndex = dragCtx.ids.indexOf(id) + (below ? 1 : 0);
+      // dragCtx.ids is the list as currently rendered — safer than the
+      // drag-start snapshot if anything re-rendered mid-drag
+      var plan = planRankMove(App.world, dragCtx.ids, dragging.id, insertIndex);
+      dragging = null;
+      clearDropMarks();
+      applyRankPlan(plan);
+    });
+    row.addEventListener("dragend", function () {
+      dragging = null;
+      clearDropMarks();
+    });
+  }
+  return row;
+}
+
+function renderTaskList(ids) {
+  var world = App.world;
+  var sections = sectionsOf(world, ids);
+  var flat = flattenSections(sections);
+  var wrap = el("div", { class: "listwrap" });
+  var any = false;
+  SECTION_ORDER.forEach(function (s) {
+    if (!sections[s].length) return;
+    any = true;
+    appendChild(wrap, el("div", { class: "sechead " + s, text: s + " · " + sections[s].length }));
+    sections[s].forEach(function (id) {
+      // done rows don't drag: rank still sorts them, but they're leaving the board
+      appendChild(wrap, taskRow(id, flat, s === "done" ? null : { sec: s, ids: sections[s] }));
+    });
+  });
+  if (!any) appendChild(wrap, el("div", { class: "row muted", text: "no tasks match" }));
+  return wrap;
+}
+
+// ---- header / banners ----
+
+function renderHeader() {
+  var world = App.world;
+  var snapTs = App.raw && App.raw.snapshot ? String(App.raw.snapshot.generated_timestamp || "?") : "—";
+  var meta = world
+    ? "snapshot " + snapTs + " · " + world.openCount + " open · " + world.pendingCount + " pending"
+    : "snapshot " + snapTs;
+  return el("div", { class: "top" },
+    el("h1", { text: "Braincrumbs Navigator", style: "cursor:pointer", onclick: goHome }),
+    el("span", { class: "meta", text: meta }),
+    App.todayForced ? el("span", { class: "todaychip", text: "today forced to " + App.today }) : null,
+    el("span", { class: "spacer" }),
+    el("button", { class: "btn", onclick: function () { fetchState(); }, text: "⟳ Refresh" }),
+    App.raw ? el("button", {
+      class: "btn",
+      disabled: App.reconciling ? "disabled" : null,
+      onclick: reconcile,
+      text: App.reconciling ? "… Reconciling" : "⚙ Reconcile"
+    }) : null,
+    world ? el("button", {
+      class: "btn btn-primary", text: "+ New task",
+      onclick: function () { App.createDraft = null; App.view.name = "create"; render(); }
+    }) : null
+  );
+}
+
+function renderBanners() {
+  var out = [];
+  if (App.banner) {
+    out.push(el("div", { class: "banner banner-error" },
+      el("button", { class: "btn bt", text: "dismiss", onclick: function () { App.banner = null; render(); } }),
+      el("div", { text: App.banner.message }),
+      App.banner.rowJson ? el("pre", { text: App.banner.rowJson }) : null
+    ));
+  }
+  if (App.notice) {
+    // The last minted batch stays reviewable from here until a later reconcile
+    // mints a new one — reopening the notice with ⚙ brings the button back.
+    var review = App.world ? reviewableIds(App.reviewIds, App.world.byId) : [];
+    out.push(el("div", { class: "banner banner-ok" },
+      el("button", { class: "btn bt", text: "dismiss", onclick: function () { App.notice = null; render(); } }),
+      el("div", { text: App.notice.message }),
+      (App.notice.lines || []).map(function (w) { return el("div", { class: "muted", text: "• " + w }); }),
+      review.length ? el("div", { style: "margin-top:8px" },
+        el("button", {
+          class: "btn btn-primary",
+          text: "Review " + review.length + " new task" + (review.length === 1 ? "" : "s"),
+          title: "step through just the tasks the reconcile created, using prev/next",
+          onclick: function () { App.draft = null; goDetail(review[0], review); }
+        })) : null
+    ));
+  }
+  if (App.raw && !App.warnDismissed) {
+    var warnings = []
+      .concat(App.raw.pending_errors || [])
+      .concat(App.raw.vocab_errors || [])
+      .concat(App.world ? App.world.warnings : [])
+      .concat(App.raw.snapshot && App.raw.snapshot_error ? [App.raw.snapshot_error] : []);
+    if (warnings.length) {
+      out.push(el("div", { class: "banner banner-warn" },
+        el("button", { class: "btn bt", text: "dismiss", onclick: function () { App.warnDismissed = true; render(); } }),
+        el("div", { text: "Warnings:" }),
+        warnings.map(function (w) { return el("div", { class: "muted", text: "• " + w }); })
+      ));
+    }
+  }
+  return out;
+}
+
+// ---- home ----
+
+function lensToggle() {
+  var lenses = [["bucket", "Bucket"], ["context", "Context"], ["all", "All"]];
+  return el("span", {}, lenses.map(function (pair) {
+    return el("button", {
+      class: "btn btn-lens" + (App.view.lens === pair[0] ? " active" : ""),
+      text: pair[1],
+      onclick: function () {
+        saveLens(pair[0]);
+        if (pair[0] === "all") App.refocus = { id: "filterBox" };
+        render();
+      }
+    });
+  }));
+}
+
+// vocabNote: null | "unknown" | "archived" — the card says which itself.
+function cardEl(name, ids, vocabNote, onclick) {
+  var world = App.world;
+  var open = ids.filter(function (id) { return world.status[id] !== "done"; }).length;
+  var doing = ids.filter(function (id) { return world.status[id] === "doing"; }).length;
+  var worst = worstChip(world, ids);
+  return el("div", { class: "card" + (vocabNote === "unknown" ? " unknown-vocab" : ""), onclick: onclick },
+    el("div", { class: "name", text: name }),
+    el("div", { class: "counts", text: open + " open · " + doing + " doing" }),
+    worst ? el("span", { class: "chip " + worst.kind, text: worst.kind === "due-today" ? "due today" : worst.kind }) : null,
+    vocabNote === "unknown" ? el("div", { class: "vocab-note", text: "(not in vocabulary)" })
+      : vocabNote === "archived" ? el("div", { class: "vocab-note", text: "(archived)" }) : null
+  );
+}
+
+// The trailing tile on the Bucket / Context tabs: opens the management screen
+// for that vocabulary — descriptions, archiving, new entries.
+function manageCard(kind) {
+  return el("div", { class: "card manage", onclick: function () { goManage(kind); } },
+    el("div", { class: "name", text: kind === "bucket" ? "⚙ Manage buckets" : "⚙ Manage contexts" }),
+    el("div", { class: "counts", text: "describe · archive · add new" }));
+}
+
+function renderHome() {
+  var world = App.world;
+  var ids = filteredIds(world, App.view.filter);
+  var parts = [el("div", { class: "toolbar" }, lensToggle(), filterBox())];
+
+  if (App.view.lens === "bucket") {
+    var groups = groupByBucket(world, ids);
+    var bvocab = bucketVocab();
+    var names = orderNames(Object.keys(groups), vocabNames(bvocab));
+    var bcards = names.map(function (name) {
+      var entry = vocabGet(bvocab, name);
+      return cardEl(name, groups[name], entry ? (entry.archived ? "archived" : null) : "unknown", function () {
+        goList({ kind: "bucket", value: name === "(no bucket)" ? "" : name, label: "Bucket — " + name });
+      });
+    });
+    bcards.push(manageCard("bucket"));
+    parts.push(el("div", { class: "cards" }, bcards));
+    if (!names.length) parts.push(el("div", { class: "muted", text: "no tasks match" }));
+  } else if (App.view.lens === "context") {
+    var byTag = groupByTag(world, ids);
+    var tvocab = tagVocab();
+    var names2 = orderNames(Object.keys(byTag.groups), vocabNames(tvocab));
+    var cards = names2.map(function (tag) {
+      var entry2 = vocabGet(tvocab, tag);
+      return cardEl(tag, byTag.groups[tag], entry2 ? (entry2.archived ? "archived" : null) : "unknown", function () {
+        goList({ kind: "tag", value: tag, label: "Context — " + tag });
+      });
+    });
+    if (byTag.none.length) {
+      cards.push(cardEl("(no tags)", byTag.none, null, function () {
+        goList({ kind: "notags", value: null, label: "(no tags)" });
+      }));
+    }
+    var anyGroups = cards.length > 0;
+    cards.push(manageCard("tag"));
+    parts.push(el("div", { class: "cards" }, cards));
+    if (!anyGroups) parts.push(el("div", { class: "muted", text: "no tasks match" }));
+  } else {
+    parts.push(contextBar(world.order));
+    parts.push(renderTaskList(ids));
+  }
+  return parts;
+}
+
+// ---- list ----
+
+function selectionIds(sel, keyword) {
+  var world = App.world;
+  var ids = filteredIds(world, keyword === undefined ? App.view.filter : keyword);
+  if (!sel || sel.kind === "all") return ids;
+  if (sel.kind === "bucket") {
+    return ids.filter(function (id) {
+      var b = world.byId[id].bucket;
+      return (typeof b === "string" ? b : "") === sel.value;
+    });
+  }
+  if (sel.kind === "tag") {
+    return ids.filter(function (id) { return world.evals[id].tags.indexOf(sel.value) !== -1; });
+  }
+  if (sel.kind === "notags") {
+    return ids.filter(function (id) {
+      return !world.evals[id].tags.filter(function (t) { return t !== ""; }).length;
+    });
+  }
+  return ids;
+}
+
+function renderList() {
+  var sel = App.view.sel;
+  return [
+    el("div", { class: "toolbar" },
+      el("button", { class: "btn", text: "‹ Home", onclick: goHome }),
+      el("h2", { style: "margin:0", text: sel && sel.label ? sel.label : "All tasks" }),
+      filterBox()
+    ),
+    // bar chips come from the unfiltered selection so they don't churn while typing
+    contextBar(selectionIds(sel, "")),
+    renderTaskList(selectionIds(sel))
+  ];
+}
+
+// ---- detail ----
+
+function ensureDraft(task) {
+  if (App.draft && App.draft.taskId === task.id) return App.draft;
+  App.draft = {
+    taskId: task.id,
+    fields: {
+      title: typeof task.title === "string" ? task.title : "",
+      bucket: typeof task.bucket === "string" ? task.bucket : "",
+      felt_urgency: task.felt_urgency === "low" || task.felt_urgency === "high" ? task.felt_urgency : "med",
+      notes: typeof task.notes === "string" ? task.notes : "",
+      priority_rank: (typeof task.priority_rank === "number" && isFinite(task.priority_rank)) ? String(task.priority_rank) : "",
+      recurring: task.recurring === true
+    },
+    trig: deepCopy(Array.isArray(task.trigger_context) ? task.trigger_context : []),
+    blocksAdd: [],
+    ui: { depQuery: "", depDir: "by", dueMode: "by", dueDate: "", newTag: "" }
+  };
+  return App.draft;
+}
+
+// Mint a brand-new context tag: the server normalises it, appends it to
+// context-tags.json (the shared vocabulary), and returns the fresh list;
+// the tag is then added to this draft like a dropdown pick.
+function mintTag(draft) {
+  var raw = draft.ui.newTag;
+  if (!raw || !raw.trim()) { window.alert("Type the new tag first."); return; }
+  window.fetch("/api/vocab", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "tag", op: "add", name: raw })
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (body) {
+      if (!r.ok) {
+        window.alert("Could not add the tag: " + String(body.error || ("HTTP " + r.status)));
+        return;
+      }
+      App.raw.tags = body.list;
+      var dup = draft.trig.some(function (e) { return e && e.type === "tag" && e.value === body.name; });
+      if (!dup) draft.trig.push({ type: "tag", value: body.name });
+      draft.ui.newTag = "";
+      render();
+    });
+  }).catch(function (err) {
+    window.alert("Could not reach the server — the tag was not added. (" +
+      String(err && err.message ? err.message : err) + ")");
+  });
+}
+
+// Archived buckets stay out of the dropdown; a task already sitting in one
+// keeps its option (labelled) so opening the editor never silently moves it.
+function bucketSelect(current, onchange, includeEmpty) {
+  var opts = [];
+  if (includeEmpty) opts.push(el("option", { value: "", text: "— choose bucket —" }));
+  var seen = {};
+  bucketVocab().forEach(function (b) {
+    if (b.archived && b.name !== current) return;
+    seen[b.name] = true;
+    opts.push(el("option", { value: b.name, text: b.name + (b.archived ? " (archived)" : ""),
+                             title: b.description || null }));
+  });
+  if (current && !seen[current]) {
+    opts.push(el("option", { value: current, text: current + " (not in vocabulary)" }));
+  }
+  var sel = el("select", { onchange: onchange }, opts);
+  sel.value = current || "";
+  return sel;
+}
+
+function urgencySelect(current, onchange) {
+  var sel = el("select", { onchange: onchange },
+    ["low", "med", "high"].map(function (u) { return el("option", { value: u, text: u }); }));
+  sel.value = current;
+  return sel;
+}
+
+function recurringRow(draft) {
+  return el("div", { class: "fieldrow" }, el("label", { text: "recurring" }),
+    el("input", { type: "checkbox", checked: draft.fields.recurring ? "checked" : null,
+                  title: "a task that comes around again — double-click its ↻ icon to draft the next occurrence",
+                  onchange: function (e) { draft.fields.recurring = e.target.checked; } }));
+}
+
+function renderTrigEditor(draft, selfId) {
+  var world = App.world;
+  var rows = draft.trig.map(function (entry, idx) {
+    var label;
+    if (entry && entry.type === "tag") label = String(entry.value);
+    else if (entry && entry.type === "due_date") label = "due " + String(entry.mode) + " " + String(entry.value);
+    else if (entry && entry.type === "dependency") {
+      var depTask = world.byId[entry.task_id];
+      label = "blocked by " + String(entry.task_id)
+        + (depTask ? " — " + (depTask.title || "(untitled)") : "")
+        + (entry.required_status === "doing" ? " (only needs starting)" : "");
+    }
+    else label = "unrecognised entry: " + JSON.stringify(entry);
+    return el("div", { class: "trig" },
+      el("span", { text: label }),
+      el("button", {
+        class: "btn", text: "remove",
+        onclick: function () { draft.trig.splice(idx, 1); render(); }
+      })
+    );
+  });
+
+  var tagsInDraft = draft.trig.filter(function (e) { return e && e.type === "tag"; })
+    .map(function (e) { return e.value; });
+  // archived tags leave the picker; ones already on the task keep their chip
+  var addableTags = tagVocab().filter(function (t) {
+    return !t.archived && tagsInDraft.indexOf(t.name) === -1;
+  });
+  var tagSel = el("select", {
+    title: addableTags.length ? "add a context tag from the vocabulary"
+                              : "every vocabulary tag is already on this task",
+    onchange: function (e) {
+      if (!e.target.value) return;
+      draft.trig.push({ type: "tag", value: e.target.value });
+      render();
+    }
+  }, [el("option", { value: "", text: "+ add tag…", disabled: "disabled", selected: "selected" })].concat(
+    addableTags.map(function (t) {
+      return el("option", { value: t.name, text: t.name, title: t.description || null });
+    })));
+  if (!addableTags.length) tagSel.setAttribute("disabled", "disabled");
+
+  var newTagInput = el("input", {
+    type: "text", id: "newTagInput", placeholder: "brand-new tag, e.g. @shed",
+    value: draft.ui.newTag,
+    oninput: function (e) { draft.ui.newTag = e.target.value; },
+    onkeydown: function (e) { if (e.key === "Enter") mintTag(draft); }
+  });
+  var newTagBtn = el("button", {
+    class: "btn", text: "+ new tag",
+    title: "adds it to the vocabulary (context-tags.json) and to this task",
+    onclick: function () { mintTag(draft); }
+  });
+
+  var modeSel = el("select", {
+    onchange: function (e) { draft.ui.dueMode = e.target.value; }
+  }, el("option", { value: "by", text: "due by" }), el("option", { value: "on", text: "due on" }));
+  modeSel.value = draft.ui.dueMode;
+  var dateInput = el("input", {
+    type: "date", value: draft.ui.dueDate,
+    onchange: function (e) { draft.ui.dueDate = e.target.value; }
+  });
+  var addDue = el("button", {
+    class: "btn", text: "+ add due date",
+    onclick: function () {
+      if (ymdToMs(draft.ui.dueDate) === null) { window.alert("Pick a calendar date first."); return; }
+      draft.trig.push({ type: "due_date", mode: draft.ui.dueMode, value: draft.ui.dueDate });
+      draft.ui.dueDate = "";
+      render();
+    }
+  });
+
+  // Direction of the dependency edge: "blocked by" keeps the entry on this
+  // task; "blocks" stages an entry that is written onto the OTHER task's
+  // trigger_context when you save. A brand-new task has no id yet for another
+  // task to reference, so the create form only offers "blocked by".
+  var dirSel = el("select", {
+    id: "depDir",
+    title: "blocked by: this task waits for the other one. blocks: the other task waits for this one (the dependency is saved onto it).",
+    onchange: function (e) {
+      draft.ui.depDir = e.target.value;
+      App.refocus = { id: "depDir" };
+      render(); // the search results below are direction-dependent
+    }
+  }, el("option", { value: "by", text: "blocked by" }),
+     selfId ? el("option", { value: "blocks", text: "blocks" }) : null);
+  dirSel.value = selfId ? draft.ui.depDir : "by";
+  var depInput = el("input", {
+    type: "text", id: "depQuery", placeholder: "search title or id…",
+    value: draft.ui.depQuery,
+    oninput: function (e) {
+      draft.ui.depQuery = e.target.value;
+      App.refocus = { id: "depQuery", pos: e.target.selectionStart };
+      render();
+    }
+  });
+  var pickerResults = null;
+  if (draft.ui.depQuery) {
+    var q = draft.ui.depQuery.toLowerCase();
+    var already;
+    if (draft.ui.depDir === "blocks") {
+      // exclude tasks that already wait on this one — stored, pending, or staged
+      already = draft.blocksAdd.slice();
+      world.order.forEach(function (oid) {
+        var list = world.byId[oid].trigger_context;
+        if ((Array.isArray(list) ? list : []).some(function (e) {
+          return e && e.type === "dependency" && e.task_id === selfId;
+        })) already.push(oid);
+      });
+    } else {
+      already = draft.trig.filter(function (e) { return e && e.type === "dependency"; })
+        .map(function (e) { return e.task_id; });
+    }
+    // Target must exist in the working state; not self; not a pending-create.
+    var hits = world.order.filter(function (id) {
+      if (id === selfId || world.byId[id]._pending || already.indexOf(id) !== -1) return false;
+      var t = world.byId[id];
+      return id.toLowerCase().indexOf(q) !== -1 ||
+        (typeof t.title === "string" && t.title.toLowerCase().indexOf(q) !== -1);
+    }).slice(0, 8);
+    pickerResults = el("div", { class: "picker" }, hits.length ? hits.map(function (id) {
+      return el("button", {
+        text: id + " — " + (world.byId[id].title || "(untitled)"),
+        onclick: function () {
+          if (draft.ui.depDir === "blocks") draft.blocksAdd.push(id);
+          else draft.trig.push({ type: "dependency", task_id: id, required_status: "done" });
+          draft.ui.depQuery = "";
+          render();
+        }
+      });
+    }) : el("button", { disabled: "disabled", text: "no matching task" }));
+  }
+
+  var blockRows = draft.blocksAdd.map(function (bid, idx) {
+    var bt = world.byId[bid];
+    return el("div", { class: "trig" },
+      el("span", { text: "blocks " + bid + (bt ? " — " + (bt.title || "(untitled)") : "") }),
+      el("span", { class: "muted", text: "(saved onto that task)" }),
+      el("button", {
+        class: "btn", text: "remove",
+        onclick: function () { draft.blocksAdd.splice(idx, 1); render(); }
+      }));
+  });
+
+  return el("div", {},
+    rows.length ? rows : el("div", { class: "muted", text: "no trigger-context entries" }),
+    blockRows,
+    el("div", { class: "fieldrow" }, tagSel, newTagInput, newTagBtn),
+    el("div", { class: "fieldrow" }, modeSel, dateInput, addDue),
+    el("div", { class: "fieldrow" }, dirSel, depInput),
+    pickerResults
+  );
+}
+
+function actionButtons(task, ev) {
+  var id = task.id;
+  var buttons = [];
+  var o = task.status_override;
+  if (ev.status !== "done") {
+    if (o === "doing") {
+      buttons.push(el("button", { class: "btn", text: "Un-start", onclick: function () {
+        emit({ op: "update", task_id: id, timestamp: isoNowMs(), source: "ui", set: { status_override: null } });
+      } }));
+    } else {
+      buttons.push(el("button", { class: "btn btn-primary", text: "Start", onclick: function () {
+        emit({ op: "update", task_id: id, timestamp: isoNowMs(), source: "ui", set: { status_override: "doing" } });
+      } }));
+    }
+    buttons.push(el("button", { class: "btn", text: "Mark done", onclick: function () {
+      emit({ op: "complete", task_id: id, timestamp: isoNowMs(), source: "ui" });
+    } }));
+  } else {
+    buttons.push(el("button", { class: "btn btn-primary", text: "Reopen", onclick: function () {
+      emit({ op: "update", task_id: id, timestamp: isoNowMs(), source: "ui", set: { status_override: null } });
+    } }));
+    buttons.push(el("button", { class: "btn", text: "Reopen as doing", onclick: function () {
+      emit({ op: "update", task_id: id, timestamp: isoNowMs(), source: "ui", set: { status_override: "doing" } });
+    } }));
+  }
+  buttons.push(el("button", { class: "btn btn-danger", text: "Delete", onclick: function () {
+    if (window.confirm("DELETE " + id + " — " + (task.title || "(untitled)") +
+        "\n\nThis emits a delete event; after reconciliation the task is gone from the snapshot. Continue?")) {
+      emit({ op: "delete", task_id: id, timestamp: isoNowMs(), source: "ui" }, function () {
+        App.draft = null;
+        App.view.detailId = null;
+        App.view.name = App.view.sel ? "list" : "home";
+      });
+    }
+  } }));
+  return buttons;
+}
+
+function renderDetail() {
+  var world = App.world;
+  var id = App.view.detailId;
+  var task = world.byId[id];
+  if (!task) return el("div", { class: "muted", text: "task not found" });
+  var ev = world.evals[id];
+  var ids = App.view.listIds;
+  var i = ids.indexOf(id);
+  var pending = !!task._pending;
+
+  var head = el("div", { class: "toolbar" },
+    el("button", { class: "btn", text: "‹ back", onclick: goBack }),
+    el("button", { class: "btn", text: "‹ prev", disabled: i <= 0 ? "disabled" : null,
+                   onclick: function () { detailStep(-1); } }),
+    el("button", { class: "btn", text: "next ›", disabled: (i === -1 || i >= ids.length - 1) ? "disabled" : null,
+                   onclick: function () { detailStep(1); } }),
+    el("span", { class: "muted", text: i === -1 ? "" : (i + 1) + " of " + ids.length })
+  );
+
+  var bucketEntry = vocabGet(bucketVocab(), task.bucket);
+  // The status pill doubles as the switch for the live-evaluation panel; the
+  // other timestamps hide behind a double-click on "completed date".
+  var evalToggle = el("button", {
+    class: "pill " + ev.status + " toggle",
+    title: App.showEval ? "hide the trigger-context breakdown"
+      : ev.status === "waiting" ? "click to see why this is waiting"
+      : "click to see the trigger-context breakdown",
+    text: ev.status,
+    onclick: function () { App.showEval = !App.showEval; render(); }
+  });
+  var kvRows = [
+    ["status_override", task.status_override === null || task.status_override === undefined ? "null" : String(task.status_override)],
+    ["priority_rank (stored)", JSON.stringify(task.priority_rank === undefined ? null : task.priority_rank)],
+    ["completed date", String(task.completed_timestamp || "—")]
+  ];
+  if (App.showDates) {
+    kvRows.push(["captured", String(task.captured_timestamp || "—")]);
+    kvRows.push(["created", String(task.created_timestamp || "—")]);
+    kvRows.push(["last touch", String(task.last_touch_timestamp || "—")]);
+  }
+  var summary = el("div", { class: "panel" },
+    el("div", { class: "detailtitle", text: task.title || "(untitled)" }),
+    el("div", { class: "fieldrow" },
+      evalToggle, badgeEls(ev.badges), chipEls(ev.chips)),
+    el("div", { class: "fieldrow" },
+      el("span", { class: "tid", text: id }),
+      task.recurring === true ? recurChip(task) : null,
+      el("span", { class: "chip tag" + (bucketEntry ? "" : " unknown-vocab"),
+                   title: vocabTip(bucketEntry, "buckets.json"),
+                   text: String(task.bucket || "(no bucket)") }),
+      urgencyChip(task, ev),
+      ev.tags.map(function (t) { return tagChip(t, ev.status === "waiting" && !!world.off[t]); })),
+    task.notes ? el("div", { class: "notes", text: String(task.notes) }) : el("div", { class: "muted", text: "(no notes)" }),
+    el("table", { class: "kv" },
+      kvRows.map(function (pair) {
+        var labelAttrs = { text: pair[0] };
+        if (pair[0] === "completed date") {
+          labelAttrs.title = "double-click to " + (App.showDates ? "hide" : "show") + " the other dates";
+          labelAttrs.style = "user-select: none;";
+          labelAttrs.ondblclick = function () { App.showDates = !App.showDates; render(); };
+        }
+        return el("tr", {}, el("td", labelAttrs), el("td", { text: pair[1] }));
+      }))
+  );
+
+  var trigPanel = el("div", { class: "panel" },
+    el("h3", { text: "Trigger context — live evaluation" }),
+    ev.entries.length ? ev.entries.map(function (entry) {
+      var mark = !entry.gating ? el("span", { class: "mark dot", text: "•" })
+        : entry.satisfied ? el("span", { class: "mark tick", text: "✓" })
+        : el("span", { class: "mark cross", text: "✗" });
+      var label = entry.kind === "dep" && entry.dep
+        ? el("span", { class: "chip link", text: entry.label, onclick: function () { App.draft = null; goDetail(entry.dep); } })
+        : el("span", { class: entry.muted ? "muted" : "", text: entry.label });
+      return el("div", { class: "trig" }, mark, label,
+        el("div", { class: "reason", text: entry.reason }));
+    }) : el("div", { class: "muted", text: "none — task is always ready" }),
+    world.blocks[id] && world.blocks[id].length ? [
+      el("h3", { text: "Blocks" }),
+      el("div", { class: "fieldrow" }, world.blocks[id].map(function (bid) {
+        return el("span", { class: "chip link", text: bid + " — " + (world.byId[bid].title || "(untitled)"),
+                            onclick: function () { App.draft = null; goDetail(bid); } });
+      }))
+    ] : null
+  );
+
+  if (pending) {
+    return [head, summary, App.showEval ? trigPanel : null,
+      el("div", { class: "panel muted", text: "pending — reconcile to edit: this task only exists as a create row in the log; hit ⚙ Reconcile and it will get a real id." })];
+  }
+
+  var draft = ensureDraft(task);
+  var actions = el("div", { class: "panel" },
+    el("h3", { text: "Actions" }),
+    el("div", { class: "fieldrow" }, actionButtons(task, ev)));
+
+  var editPanel = el("div", { class: "panel" },
+    el("h3", { text: "Edit fields" }),
+    el("div", { class: "fieldrow" }, el("label", { text: "title" }),
+      el("input", { type: "text", style: "flex:1", value: draft.fields.title,
+                    oninput: function (e) { draft.fields.title = e.target.value; } })),
+    el("div", { class: "fieldrow" }, el("label", { text: "bucket" }),
+      bucketSelect(draft.fields.bucket, function (e) { draft.fields.bucket = e.target.value; }, false)),
+    el("div", { class: "fieldrow" }, el("label", { text: "felt urgency" }),
+      urgencySelect(draft.fields.felt_urgency, function (e) { draft.fields.felt_urgency = e.target.value; })),
+    recurringRow(draft),
+    el("div", { class: "fieldrow" }, el("label", { text: "priority rank" }),
+      el("input", { type: "number", step: "1", placeholder: "null", value: draft.fields.priority_rank,
+                    oninput: function (e) { draft.fields.priority_rank = e.target.value; } })),
+    el("div", { class: "fieldrow" }, el("label", { text: "notes" })),
+    el("textarea", { oninput: function (e) { draft.fields.notes = e.target.value; } }, draft.fields.notes),
+    el("div", { class: "fieldrow" },
+      el("button", { class: "btn btn-primary", text: "Save changes", onclick: function () { saveFields(task, draft); } })));
+
+  var trigEditor = el("div", { class: "panel" },
+    el("h3", { text: "Edit trigger contexts (saved as the full new list)" }),
+    renderTrigEditor(draft, id),
+    el("div", { class: "fieldrow" },
+      el("button", { class: "btn btn-primary", text: "Save trigger contexts",
+                     onclick: function () { saveTriggers(task, draft); } })));
+
+  return [head, summary, App.showEval ? trigPanel : null, actions, editPanel, trigEditor];
+}
+
+function saveFields(task, draft) {
+  var set = {};
+  var title = draft.fields.title.trim();
+  if (!title) { window.alert("Title must be non-empty."); return; }
+  if (title !== task.title) set.title = title;
+  if (draft.fields.bucket !== task.bucket) set.bucket = draft.fields.bucket;
+  if (draft.fields.felt_urgency !== task.felt_urgency) set.felt_urgency = draft.fields.felt_urgency;
+  if (draft.fields.notes !== (typeof task.notes === "string" ? task.notes : "")) set.notes = draft.fields.notes;
+  if (!!draft.fields.recurring !== (task.recurring === true)) set.recurring = !!draft.fields.recurring;
+  var rankText = String(draft.fields.priority_rank).trim();
+  var rank = rankText === "" ? null : parseInt(rankText, 10);
+  if (rankText !== "" && (isNaN(rank) || String(rank) !== rankText)) {
+    window.alert("Priority rank must be a whole number, or empty for null.");
+    return;
+  }
+  var storedRank = (typeof task.priority_rank === "number" && isFinite(task.priority_rank)) ? task.priority_rank : null;
+  if (rank !== storedRank || (task.priority_rank !== null && task.priority_rank !== undefined && typeof task.priority_rank !== "number")) {
+    set.priority_rank = rank; // also heals invalid stored values to null/int
+  }
+  if (!Object.keys(set).length) { window.alert("No changes to save."); return; }
+  emit({ op: "update", task_id: task.id, timestamp: isoNowMs(), source: "ui", set: set },
+    function () { App.draft = null; });
+}
+
+// Like the model's wouldCycle, but over several candidate lists at once:
+// changes maps task id -> its proposed full trigger_context. A new cycle must
+// pass through one of the changed tasks, so checking those ids suffices.
+function wouldCycleMulti(world, changes) {
+  var byId = {};
+  Object.keys(world.byId).forEach(function (id) { byId[id] = world.byId[id]; });
+  Object.keys(changes).forEach(function (id) {
+    var copy = deepCopy(world.byId[id]) || { id: id };
+    copy.trigger_context = changes[id];
+    byId[id] = copy;
+  });
+  var cyc = findCycleIds(byId);
+  return Object.keys(changes).some(function (id) { return !!cyc[id]; });
+}
+
+function saveTriggers(task, draft) {
+  var stored = Array.isArray(task.trigger_context) ? task.trigger_context : [];
+  var changes = {}; // task id -> proposed full trigger_context
+  if (JSON.stringify(stored) !== JSON.stringify(draft.trig)) changes[task.id] = draft.trig;
+  draft.blocksAdd.forEach(function (bid) {
+    var target = App.world.byId[bid];
+    if (!target || target._pending) return; // vanished or unreconciled since staging
+    var list = deepCopy(Array.isArray(target.trigger_context) ? target.trigger_context : []);
+    var dup = list.some(function (e) { return e && e.type === "dependency" && e.task_id === task.id; });
+    if (dup) return; // already waits on this task — nothing to write
+    list.push({ type: "dependency", task_id: task.id, required_status: "done" });
+    changes[bid] = list;
+  });
+  var ids = Object.keys(changes);
+  if (!ids.length) { window.alert("No changes to save."); return; }
+  if (wouldCycleMulti(App.world, changes)) {
+    if (!window.confirm("This creates a dependency cycle — every task on it will show *circular* and wait forever unless overridden. Save anyway?")) return;
+  }
+  // This task's own list first, then one update per "blocks" target; emitted
+  // one at a time so a failure banner names the exact row that was refused.
+  ids.sort(function (a, b) { return a === task.id ? -1 : b === task.id ? 1 : 0; });
+  var i = 0;
+  (function next() {
+    if (i >= ids.length) { App.draft = null; render(); return; }
+    var id = ids[i++];
+    emit({ op: "update", task_id: id, timestamp: isoNowMs(), source: "ui",
+           set: { trigger_context: changes[id] } }, next);
+  })();
+}
+
+// ---- create ----
+
+function ensureCreateDraft() {
+  if (!App.createDraft) {
+    App.createDraft = {
+      taskId: null,
+      fields: { title: "", bucket: "", felt_urgency: "med", notes: "", priority_rank: "", recurring: false },
+      trig: [],
+      blocksAdd: [],
+      ui: { depQuery: "", depDir: "by", dueMode: "by", dueDate: "", newTag: "" }
+    };
+  }
+  return App.createDraft;
+}
+
+function renderCreate() {
+  var draft = ensureCreateDraft();
+  return [
+    el("div", { class: "toolbar" },
+      el("button", { class: "btn", text: "‹ cancel", onclick: goBack }),
+      el("h2", { style: "margin:0", text: "New task" })),
+    el("div", { class: "panel" },
+      el("div", { class: "fieldrow" }, el("label", { text: "title *" }),
+        el("input", { type: "text", style: "flex:1", value: draft.fields.title,
+                      oninput: function (e) { draft.fields.title = e.target.value; } })),
+      el("div", { class: "fieldrow" }, el("label", { text: "bucket *" }),
+        bucketSelect(draft.fields.bucket, function (e) { draft.fields.bucket = e.target.value; }, true)),
+      el("div", { class: "fieldrow" }, el("label", { text: "felt urgency" }),
+        urgencySelect(draft.fields.felt_urgency, function (e) { draft.fields.felt_urgency = e.target.value; })),
+      recurringRow(draft),
+      el("div", { class: "fieldrow" }, el("label", { text: "priority rank" }),
+        el("input", { type: "number", step: "1", placeholder: "null", value: draft.fields.priority_rank,
+                      oninput: function (e) { draft.fields.priority_rank = e.target.value; } })),
+      el("div", { class: "fieldrow" }, el("label", { text: "notes" })),
+      el("textarea", { oninput: function (e) { draft.fields.notes = e.target.value; } }, draft.fields.notes),
+      el("h3", { text: "Trigger contexts" }),
+      renderTrigEditor(draft, null),
+      el("div", { class: "fieldrow" },
+        el("button", { class: "btn btn-primary", text: "Create task", onclick: saveCreate })),
+      el("div", { class: "muted", text: "Saving reconciles immediately, so the task gets its real id straight away. Capture → curation remains the primary path; this form is for tasks you can specify fully." }))
+  ];
+}
+
+function saveCreate() {
+  var draft = App.createDraft;
+  var title = draft.fields.title.trim();
+  if (!title) { window.alert("Title must be non-empty."); return; }
+  if (!draft.fields.bucket) { window.alert("Choose a bucket — new ones can be added from the ⚙ Manage buckets tile on the Bucket tab."); return; }
+  var rankText = String(draft.fields.priority_rank).trim();
+  var rank = rankText === "" ? null : parseInt(rankText, 10);
+  if (rankText !== "" && (isNaN(rank) || String(rank) !== rankText)) {
+    window.alert("Priority rank must be a whole number, or empty for null.");
+    return;
+  }
+  var now = isoNowMs();
+  var row = {
+    op: "create", task_id: null, timestamp: now, source: "ui",
+    fields: {
+      title: title,
+      bucket: draft.fields.bucket,
+      status_override: null,
+      trigger_context: draft.trig,
+      felt_urgency: draft.fields.felt_urgency,
+      priority_rank: rank,
+      recurring: !!draft.fields.recurring,
+      notes: draft.fields.notes,
+      captured_timestamp: now
+    }
+  };
+  emit(row, function () {
+    App.createDraft = null;
+    App.view.name = "home";
+  });
+}
+
+// ---- manage buckets / contexts ----
+
+// One write per interaction: POST /api/vocab, then swap in the returned list.
+// onOk runs only after the server confirms; validation failures land in the
+// error banner with nothing changed on disk.
+function saveVocab(kind, payload, onOk) {
+  payload.kind = kind;
+  window.fetch("/api/vocab", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (body) {
+      if (!r.ok) {
+        showBanner("Could not save to " + (kind === "bucket" ? "buckets.json" : "context-tags.json") +
+          " (" + r.status + "): " + String(body.error || "unknown error"));
+        return;
+      }
+      if (kind === "bucket") App.raw.buckets = body.list;
+      else App.raw.tags = body.list;
+      if (onOk) onOk(body);
+    });
+  }).catch(function (err) {
+    showBanner("Could not reach the server — the change was NOT saved. (" +
+      String(err && err.message ? err.message : err) + ")");
+  });
+}
+
+function addVocabEntry(kind) {
+  var name = App.manageNew;
+  if (!name || !name.trim()) { window.alert("Type the new name first."); return; }
+  saveVocab(kind, { op: "add", name: name }, function () {
+    App.manageNew = "";
+    App.refocus = { id: "manageNewName" };
+    render();
+  });
+}
+
+// Rename a tag EVERYWHERE in one shot: the server rewrites the vocabulary,
+// current tasks, history, and any pending rows (POST /api/vocab op:"rename")
+// and returns fresh state. The context bar's off-toggle follows the new name.
+function renameTag(from) {
+  var to = App.manageRenameTo;
+  if (!to || !to.trim()) { window.alert("Type the new name first."); return; }
+  saveVocab("tag", { op: "rename", name: from, to: to }, function (body) {
+    App.manageRename = null;
+    if (body.state) App.raw = body.state;
+    if (body.name !== from) {
+      if (App.ctxOff[from]) {
+        delete App.ctxOff[from];
+        App.ctxOff[body.name] = true;
+        persistCtxOff();
+      }
+      App.notice = {
+        message: "Renamed " + from + " to " + body.name + " everywhere — current tasks and history included.",
+        lines: []
+      };
+    }
+    rebuild();
+    render();
+  });
+}
+
+function renderManage() {
+  var kind = App.view.manageKind === "tag" ? "tag" : "bucket";
+  var isBucket = kind === "bucket";
+  var list = isBucket ? bucketVocab() : tagVocab();
+  var world = App.world;
+
+  // open-task counts give the archive decision its context
+  var counts = {};
+  var groups = isBucket ? groupByBucket(world, world.order) : groupByTag(world, world.order).groups;
+  Object.keys(groups).forEach(function (name) {
+    counts[name] = groups[name].filter(function (id) { return world.status[id] !== "done"; }).length;
+  });
+
+  var rows = list.map(function (entry) {
+    // Tags rename in place (the server rewrites tasks and history too);
+    // buckets don't — their names can appear inside plain text.
+    var nameCell;
+    if (!isBucket && App.manageRename === entry.name) {
+      nameCell = [
+        el("input", { type: "text", id: "manageRenameTo", style: "min-width:180px",
+                      value: App.manageRenameTo,
+                      oninput: function (e) { App.manageRenameTo = e.target.value; },
+                      onkeydown: function (e) {
+                        if (e.key === "Enter") renameTag(entry.name);
+                        else if (e.key === "Escape") { App.manageRename = null; render(); }
+                      } }),
+        el("button", { class: "btn btn-primary", text: "Rename", onclick: function () { renameTag(entry.name); } }),
+        el("button", { class: "btn", text: "Cancel", onclick: function () { App.manageRename = null; render(); } })
+      ];
+    } else {
+      nameCell = [
+        el("span", { class: "vname", text: entry.name }),
+        isBucket ? null : el("button", {
+          class: "btn", style: "font-size:12px; padding:2px 8px", text: "rename",
+          title: "rename this tag everywhere — current tasks and history included",
+          onclick: function () {
+            App.manageRename = entry.name;
+            App.manageRenameTo = entry.name;
+            App.refocus = { id: "manageRenameTo" };
+            render();
+          }
+        })
+      ];
+    }
+    return el("div", { class: "vrow" + (entry.archived ? " archived" : "") },
+      nameCell,
+      el("span", { class: "vcount", text: (counts[entry.name] || 0) + " open" }),
+      el("input", { class: "vdesc", type: "text",
+                    placeholder: isBucket ? "what belongs in this bucket…" : "when does this context apply…",
+                    value: entry.description,
+                    onchange: function (e) {
+                      if (e.target.value === entry.description) return;
+                      saveVocab(kind, { op: "update", name: entry.name, description: e.target.value }, null);
+                    } }),
+      el("label", { class: "varch",
+                    title: "archived: kept here and on existing tasks, but hidden from the new-task pickers" },
+        el("input", { type: "checkbox", checked: entry.archived ? "checked" : null,
+                      onchange: function (e) {
+                        saveVocab(kind, { op: "update", name: entry.name, archived: !!e.target.checked }, render);
+                      } }),
+        " archived"));
+  });
+
+  var addInput = el("input", {
+    type: "text", id: "manageNewName", style: "flex:1; min-width:220px",
+    placeholder: isBucket ? "new bucket name" : "new tag, e.g. @shed",
+    value: App.manageNew,
+    oninput: function (e) { App.manageNew = e.target.value; },
+    onkeydown: function (e) { if (e.key === "Enter") addVocabEntry(kind); }
+  });
+  var addBtn = el("button", {
+    class: "btn btn-primary", text: isBucket ? "+ Add bucket" : "+ Add context tag",
+    onclick: function () { addVocabEntry(kind); }
+  });
+
+  return [
+    el("div", { class: "toolbar" },
+      el("button", { class: "btn", text: "‹ Home", onclick: goHome }),
+      el("h2", { style: "margin:0", text: isBucket ? "Manage buckets" : "Manage contexts" })),
+    el("div", { class: "panel" },
+      el("div", { class: "muted", text: isBucket
+        ? "A bucket is the area of life a task belongs to; every task carries exactly one. The description says what belongs inside. Archiving keeps a bucket here and on its old tasks but takes it out of the new-task dropdown."
+        : "A context tag routes tasks to a situation — a place, a tool, a person, a season. The description says when it applies. Archiving keeps a tag here and on its old tasks but takes it out of the tag pickers. Renaming a tag renames it everywhere — current tasks and history included." }),
+      rows,
+      el("div", { class: "fieldrow", style: "margin-top:12px" }, addInput, addBtn),
+      el("div", { class: "vocab-note", text: "Descriptions save when you leave the field. Curation keeps its own copy of this list in system-prompt.md" +
+        (isBucket ? "" : " and context-glossary.md") + " — still updated by hand." }))
+  ];
+}
+
+// ---- error page / render root ----
+
+function renderErrorPage() {
+  return el("div", { class: "errorpage" },
+    el("div", { class: "big", text: "Snapshot unavailable" }),
+    el("div", { text: App.loadError || (App.raw ? String(App.raw.snapshot_error || "snapshot.json missing or unparsable") : "no data") }),
+    el("p", { class: "muted", text: "The navigator renders snapshot.json, which only the reconciliation engine writes. Check the server console, the --root directory, or run: python engine/engine.py reconcile" }),
+    el("button", { class: "btn btn-primary", text: "⟳ Retry", onclick: function () { fetchState(); } })
+  );
+}
+
+function render() {
+  var app = document.getElementById("app");
+  app.innerHTML = "";
+  appendChild(app, renderHeader());
+  var main = el("main", {});
+  appendChild(main, renderBanners());
+  if (App.loading) {
+    appendChild(main, el("div", { class: "muted", text: "loading…" }));
+  } else if (!App.raw || !App.raw.snapshot) {
+    appendChild(main, renderErrorPage());
+  } else if (App.view.name === "home") {
+    appendChild(main, renderHome());
+  } else if (App.view.name === "list") {
+    appendChild(main, renderList());
+  } else if (App.view.name === "detail") {
+    appendChild(main, renderDetail());
+  } else if (App.view.name === "create") {
+    appendChild(main, renderCreate());
+  } else if (App.view.name === "manage") {
+    appendChild(main, renderManage());
+  }
+  appendChild(app, main);
+  if (App.refocus) {
+    var n = document.getElementById(App.refocus.id);
+    if (n) {
+      n.focus();
+      if (typeof App.refocus.pos === "number" && n.setSelectionRange) {
+        try { n.setSelectionRange(App.refocus.pos, App.refocus.pos); } catch (e) { /* ignore */ }
+      }
+    }
+    App.refocus = null;
+  }
+}
+
+// ---- keyboard (spec 4.3): arrows = prev/next, Esc = back, / = focus filter ----
+
+document.addEventListener("keydown", function (e) {
+  var target = e.target;
+  var inField = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+  if (e.key === "Escape") {
+    if (inField) { target.blur(); return; }
+    if (App.view.name !== "home") goBack();
+    return;
+  }
+  if (inField) return;
+  if (e.key === "/") {
+    var box = document.getElementById("filterBox");
+    if (box) { e.preventDefault(); box.focus(); }
+    return;
+  }
+  if (App.view.name === "detail") {
+    if (e.key === "ArrowLeft") detailStep(-1);
+    else if (e.key === "ArrowRight") detailStep(1);
+  }
+});
+
+fetchState();
+</script>
+</body>
+</html>
