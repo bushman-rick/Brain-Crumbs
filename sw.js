@@ -8,13 +8,12 @@
  */
 "use strict";
 
-var VERSION = "braincrumbs-satellite-v1";
+var VERSION = "braincrumbs-satellite-v2";
 var ASSETS = [
   "./",
   "./transport.js",
   "./storage-opfs.js",
   "./manifest.webmanifest",
-  "./icon.svg",
   "./icon-192.png",
   "./icon-512.png"
 ];
